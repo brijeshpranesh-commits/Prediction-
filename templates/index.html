@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Live RNG Predictor</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        header {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+        }
+
+        h1 {
+            font-size: 3em;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .subtitle {
+            font-size: 1.2em;
+            opacity: 0.9;
+        }
+
+        .card {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            margin-bottom: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+
+        .input-section {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #555;
+        }
+
+        input[type="text"], select {
+            width: 100%;
+            padding: 12px 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 16px;
+            transition: border-color 0.3s;
+        }
+
+        input[type="text"]:focus, select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-top: 20px;
+        }
+
+        button {
+            flex: 1;
+            min-width: 150px;
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-secondary {
+            background: #f0f0f0;
+            color: #333;
+        }
+
+        .btn-secondary:hover {
+            background: #e0e0e0;
+        }
+
+        .btn-success {
+            background: #4caf50;
+            color: white;
+        }
+
+        .btn-success:hover {
+            background: #45a049;
+            transform: translateY(-2px);
+        }
+
+        .results {
+            margin-top: 30px;
+        }
+
+        .prediction-box {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            border-radius: 15px;
+            text-align: center;
+            margin-bottom: 20px;
+            animation: fadeIn 0.5s;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .prediction-value {
+            font-size: 4em;
+            font-weight: bold;
+            margin: 20px 0;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .confidence-bar {
+            width: 100%;
+            height: 30px;
+            background: rgba(255,255,255,0.3);
+            border-radius: 15px;
+            overflow: hidden;
+            margin-top: 15px;
+        }
+
+        .confidence-fill {
+            height: 100%;
+            background: #4caf50;
+            transition: width 0.5s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: 600;
+        }
+
+        .sequence-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+            gap: 10px;
+            margin-top: 20px;
+        }
+
+        .sequence-item {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 15px;
+            border-radius: 10px;
+            text-align: center;
+            font-weight: 600;
+            animation: fadeIn 0.5s;
+        }
+
+        .analysis-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-top: 20px;
+        }
+
+        .stat-card {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 10px;
+            border-left: 4px solid #667eea;
+        }
+
+        .stat-label {
+            color: #666;
+            font-size: 0.9em;
+            margin-bottom: 5px;
+        }
+
+        .stat-value {
+            font-size: 2em;
+            font-weight: bold;
+            color: #667eea;
+        }
+
+        .distribution-bar {
+            margin-top: 10px;
+        }
+
+        .dist-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .dist-label {
+            width: 80px;
+            font-size: 0.9em;
+            color: #666;
+        }
+
+        .dist-bar {
+            flex: 1;
+            height: 25px;
+            background: #e0e0e0;
+            border-radius: 5px;
+            overflow: hidden;
+            margin: 0 10px;
+        }
+
+        .dist-bar-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            transition: width 0.5s;
+        }
+
+        .dist-value {
+            width: 50px;
+            text-align: right;
+            font-weight: 600;
+            color: #667eea;
+        }
+
+        .error-message {
+            background: #f44336;
+            color: white;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 20px;
+            animation: fadeIn 0.5s;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #667eea;
+        }
+
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+            margin: 20px auto;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .info-box {
+            background: #e8f4f8;
+            border-left: 4px solid #2196F3;
+            padding: 15px;
+            border-radius: 5px;
+            margin-top: 20px;
+        }
+
+        .info-box h3 {
+            color: #2196F3;
+            margin-bottom: 10px;
+        }
+
+        @media (max-width: 768px) {
+            h1 {
+                font-size: 2em;
+            }
+
+            .button-group {
+                flex-direction: column;
+            }
+
+            button {
+                min-width: 100%;
+            }
+
+            .prediction-value {
+                font-size: 3em;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🎯 Live RNG Predictor</h1>
+            <p class="subtitle">Predict random number generation patterns from any website</p>
+        </header>
+
+        <div class="card">
+            <div class="input-section">
+                <label for="website-url">Website URL:</label>
+                <input type="text" id="website-url" placeholder="https://example.com" 
+                       value="https://example.com">
+            </div>
+
+            <div class="input-section">
+                <label for="prediction-type">Prediction Type:</label>
+                <select id="prediction-type">
+                    <option value="number">Number (0-100)</option>
+                    <option value="binary">Binary (Coin Flip)</option>
+                    <option value="dice">Dice (1-6)</option>
+                    <option value="color">Color</option>
+                </select>
+            </div>
+
+            <div class="button-group">
+                <button class="btn-primary" onclick="makePrediction()">🎲 Make Prediction</button>
+                <button class="btn-success" onclick="generateSequence()">📊 Generate Sequence</button>
+                <button class="btn-secondary" onclick="analyzePattern()">🔍 Analyze Pattern</button>
+            </div>
+
+            <div class="info-box">
+                <h3>How it works:</h3>
+                <p>Enter any website URL and select a prediction type. The system analyzes the URL 
+                   to generate a unique seed and uses statistical algorithms to predict RNG patterns.</p>
+            </div>
+        </div>
+
+        <div id="results"></div>
+    </div>
+
+    <script>
+        const API_BASE = '';
+
+        async function makePrediction() {
+            const url = document.getElementById('website-url').value;
+            const type = document.getElementById('prediction-type').value;
+            
+            if (!url) {
+                showError('Please enter a website URL');
+                return;
+            }
+
+            showLoading();
+
+            try {
+                const response = await fetch(`${API_BASE}/api/predict`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ url, type })
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    displayPrediction(data);
+                } else {
+                    showError(data.error || 'Prediction failed');
+                }
+            } catch (error) {
+                showError('Network error: ' + error.message);
+            }
+        }
+
+        async function generateSequence() {
+            const url = document.getElementById('website-url').value;
+            
+            if (!url) {
+                showError('Please enter a website URL');
+                return;
+            }
+
+            showLoading();
+
+            try {
+                const response = await fetch(`${API_BASE}/api/live-predict`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ url, count: 20 })
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    displaySequence(data);
+                } else {
+                    showError(data.error || 'Sequence generation failed');
+                }
+            } catch (error) {
+                showError('Network error: ' + error.message);
+            }
+        }
+
+        async function analyzePattern() {
+            const url = document.getElementById('website-url').value;
+            
+            if (!url) {
+                showError('Please enter a website URL');
+                return;
+            }
+
+            showLoading();
+
+            try {
+                const response = await fetch(`${API_BASE}/api/analyze`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ url })
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    displayAnalysis(data);
+                } else {
+                    showError(data.error || 'Analysis failed');
+                }
+            } catch (error) {
+                showError('Network error: ' + error.message);
+            }
+        }
+
+        function displayPrediction(data) {
+            const prediction = data.prediction;
+            let displayValue = prediction.value;
+            
+            if (prediction.type === 'binary') {
+                displayValue = prediction.label;
+            }
+
+            const confidencePercent = (prediction.confidence * 100).toFixed(0);
+
+            const html = `
+                <div class="card">
+                    <h2>Prediction Result</h2>
+                    <div class="prediction-box">
+                        <div>Predicted Value</div>
+                        <div class="prediction-value">${displayValue}</div>
+                        <div>Type: ${prediction.type.toUpperCase()}</div>
+                        <div class="confidence-bar">
+                            <div class="confidence-fill" style="width: ${confidencePercent}%">
+                                Confidence: ${confidencePercent}%
+                            </div>
+                        </div>
+                    </div>
+                    <div style="text-align: center; color: #666; margin-top: 10px;">
+                        <p>URL: ${data.url}</p>
+                        <p>Seed: ${data.seed}</p>
+                        <p>Timestamp: ${new Date(data.timestamp).toLocaleString()}</p>
+                    </div>
+                </div>
+            `;
+
+            document.getElementById('results').innerHTML = html;
+        }
+
+        function displaySequence(data) {
+            const predictions = data.predictions;
+            
+            const items = predictions.map(p => 
+                `<div class="sequence-item">
+                    <div style="font-size: 0.8em; opacity: 0.8;">#${p.index}</div>
+                    <div style="font-size: 1.5em;">${p.value}</div>
+                </div>`
+            ).join('');
+
+            const html = `
+                <div class="card">
+                    <h2>Prediction Sequence</h2>
+                    <p style="color: #666; margin-bottom: 20px;">
+                        Generated ${predictions.length} predictions from URL: ${data.url}
+                    </p>
+                    <div class="sequence-grid">
+                        ${items}
+                    </div>
+                </div>
+            `;
+
+            document.getElementById('results').innerHTML = html;
+        }
+
+        function displayAnalysis(data) {
+            const analysis = data.analysis;
+            const stats = analysis.statistics;
+            const dist = analysis.distribution;
+
+            const distBars = Object.entries(dist).map(([range, percent]) =>
+                `<div class="dist-item">
+                    <div class="dist-label">${range}</div>
+                    <div class="dist-bar">
+                        <div class="dist-bar-fill" style="width: ${percent}%"></div>
+                    </div>
+                    <div class="dist-value">${percent}%</div>
+                </div>`
+            ).join('');
+
+            const html = `
+                <div class="card">
+                    <h2>Pattern Analysis</h2>
+                    <p style="color: #666; margin-bottom: 20px;">
+                        Analysis based on ${stats.sample_size} samples from URL: ${data.url}
+                    </p>
+                    
+                    <div class="analysis-grid">
+                        <div class="stat-card">
+                            <div class="stat-label">Mean Value</div>
+                            <div class="stat-value">${stats.mean}</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-label">Std Deviation</div>
+                            <div class="stat-value">${stats.std_dev}</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-label">Min Value</div>
+                            <div class="stat-value">${stats.min}</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-label">Max Value</div>
+                            <div class="stat-value">${stats.max}</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-label">Randomness Score</div>
+                            <div class="stat-value">${(analysis.randomness_score * 100).toFixed(0)}%</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-label">Trend</div>
+                            <div class="stat-value" style="font-size: 1.2em;">
+                                ${analysis.trends.increasing ? '📈 Up' : analysis.trends.decreasing ? '📉 Down' : '➡️ Flat'}
+                            </div>
+                        </div>
+                    </div>
+
+                    <h3 style="margin-top: 30px; margin-bottom: 15px;">Value Distribution</h3>
+                    <div class="distribution-bar">
+                        ${distBars}
+                    </div>
+                </div>
+            `;
+
+            document.getElementById('results').innerHTML = html;
+        }
+
+        function showLoading() {
+            document.getElementById('results').innerHTML = `
+                <div class="card loading">
+                    <div class="spinner"></div>
+                    <p>Processing prediction...</p>
+                </div>
+            `;
+        }
+
+        function showError(message) {
+            document.getElementById('results').innerHTML = `
+                <div class="card">
+                    <div class="error-message">
+                        ⚠️ Error: ${message}
+                    </div>
+                </div>
+            `;
+        }
+
+        // Auto-populate with example on load
+        window.addEventListener('DOMContentLoaded', function() {
+            console.log('Live RNG Predictor initialized');
+        });
+    </script>
+</body>
+</html>
